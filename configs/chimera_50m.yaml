@@ -1,0 +1,36 @@
+# Chimera 50M POC configuration — tuned for M2 Air
+# v3: NaN at step 179 — LR still too high during warmup
+#     Loss was healthy (10.9→6.98) before diverging
+model:
+  vocab_size: 50304
+  dim: 512
+  num_layers: 6
+  num_heads: 8
+  ffn_dim: 1024
+  num_experts: 4
+  top_k: 1
+  titans_hidden_dim: 256
+  titans_memory_lr: 0.0001              # was 0.001 — still too hot
+  max_seq_len: 2048
+
+training:
+  batch_size: 4
+  gradient_accumulation_steps: 2
+  learning_rate: 1.0e-4                 # was 3e-4 — exploded during warmup
+  weight_decay: 0.1
+  warmup_steps: 100                     # was 200 — reach peak LR sooner, at lower value
+  max_steps: 5000
+  eval_interval: 500
+  save_interval: 1000
+  max_seq_len: 128
+  balance_loss_weight: 0.01
+
+data:
+  dataset: "HuggingFaceFW/fineweb-edu-score-2"
+  subset: "CC-MAIN-2024-10"
+  tokenizer: "gpt2"
+  num_workers: 0
+
+output:
+  dir: "checkpoints/chimera_50m"
+  log_interval: 10
