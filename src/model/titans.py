@@ -14,10 +14,17 @@ import torch.nn.functional as F
 
 
 class TitansMemory(nn.Module):
-    def __init__(self, dim: int, hidden_dim: int, memory_lr: float = 0.01):
+    def __init__(
+        self,
+        dim: int,
+        hidden_dim: int,
+        memory_lr: float = 0.01,
+        max_grad_norm: float = 1.0,
+    ):
         super().__init__()
         self.dim = dim
         self.memory_lr = memory_lr
+        self.max_grad_norm = max_grad_norm
 
         # The memory network — tries to reconstruct input from memory
         self.net = nn.Sequential(
@@ -53,14 +60,10 @@ class TitansMemory(nn.Module):
             prediction: (batch, seq_len, dim) — memory's reconstruction
             surprise: (batch,) — how unexpected the input was
         """
-        batch_size = x.shape[0]
-
         # Enable gradients locally — the memory module MUST compute
         # gradients even during inference. This is the whole point:
-        # it learns at test time. The outer torch.no_grad() context
-        # would block this without torch.enable_grad().
+        # it learns at test time.
         with torch.enable_grad():
-            # Memory tries to reconstruct the input
             x_detached = x.detach().requires_grad_(False)
             prediction = self.net(x_detached)
 
@@ -69,7 +72,7 @@ class TitansMemory(nn.Module):
                 prediction, x_detached, reduction='none'
             ).mean(dim=(1, 2))  # (batch,)
 
-            # Compute gradients of reconstruction loss w.r.t. memory params
+            # Compute gradients of reconstruction loss
             recon_loss = F.mse_loss(prediction, x_detached)
             grads = torch.autograd.grad(
                 recon_loss,
@@ -78,9 +81,21 @@ class TitansMemory(nn.Module):
                 retain_graph=False,
             )
 
-            # Update memory weights — gradient descent on reconstruction
+            # Clip gradients INSIDE the memory module — this is what
+            # was causing NaN. Without clipping, a single surprising
+            # input can produce enormous gradients that blow up the
+            # memory weights, which then produce NaN on the next step.
             with torch.no_grad():
+                # Compute total grad norm
+                grad_norm = torch.sqrt(
+                    sum(g.square().sum() for g in grads)
+                )
+
+                # Scale gradients if norm exceeds threshold
+                clip_coef = self.max_grad_norm / (grad_norm + 1e-6)
+                clip_coef = torch.clamp(clip_coef, max=1.0)
+
                 for param, grad in zip(self.net.parameters(), grads):
-                    param.sub_(self.memory_lr * grad)
+                    param.sub_(self.memory_lr * grad * clip_coef)
 
         return prediction.detach(), surprise.detach()

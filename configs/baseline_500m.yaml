@@ -1,0 +1,31 @@
+# Baseline transformer 500M — same conditions as Chimera
+model:
+  type: "transformer"
+  vocab_size: 50304
+  dim: 1024
+  num_layers: 16                         # more layers to match ~500M without MoE
+  num_heads: 16
+  ffn_dim: 2048
+  max_seq_len: 2048
+
+training:
+  batch_size: 2
+  gradient_accumulation_steps: 4
+  learning_rate: 1.0e-4
+  weight_decay: 0.1
+  warmup_steps: 200
+  max_steps: 5000
+  eval_interval: 500
+  save_interval: 1000
+  max_seq_len: 128
+  balance_loss_weight: 0.0
+
+data:
+  dataset: "HuggingFaceFW/fineweb-edu-score-2"
+  subset: "CC-MAIN-2024-10"
+  tokenizer: "gpt2"
+  num_workers: 0
+
+output:
+  dir: "checkpoints/baseline_500m"
+  log_interval: 10

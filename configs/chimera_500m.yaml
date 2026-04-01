@@ -1,0 +1,35 @@
+# Chimera 500M — quick validation run on M2 Air
+# Prove architecture composes at 10x scale before committing homelab
+model:
+  vocab_size: 50304
+  dim: 1024
+  num_layers: 12
+  num_heads: 16
+  ffn_dim: 2048
+  num_experts: 8
+  top_k: 2                              # 2 experts active per token at this scale
+  titans_hidden_dim: 512
+  titans_memory_lr: 0.00001             # 10x lower — NaN at step 126 with 0.0001
+  max_seq_len: 2048
+
+training:
+  batch_size: 2                          # smaller batch — memory is tight
+  gradient_accumulation_steps: 4         # effective batch = 8
+  learning_rate: 5.0e-5                  # halved — NaN at LR ~6e-5 during warmup
+  weight_decay: 0.1
+  warmup_steps: 200
+  max_steps: 5000                        # 50M tokens = 5000 steps × 8 batch × 128 seq × ~8 tok/step
+  eval_interval: 500
+  save_interval: 1000
+  max_seq_len: 128
+  balance_loss_weight: 0.01
+
+data:
+  dataset: "HuggingFaceFW/fineweb-edu-score-2"
+  subset: "CC-MAIN-2024-10"
+  tokenizer: "gpt2"
+  num_workers: 0
+
+output:
+  dir: "checkpoints/chimera_500m"
+  log_interval: 10
