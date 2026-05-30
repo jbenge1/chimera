@@ -2,6 +2,7 @@
 name = "chimera"
 version = "0.1.0"
 description = "RWKV + Titans + MoE combined architecture POC"
+license = "Apache-2.0"
 requires-python = ">=3.11"
 dependencies = [
     "torch>=2.0",
